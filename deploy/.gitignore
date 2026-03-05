@@ -39,3 +39,6 @@ node_modules/
 **/ib_logfile*
 **/ibdata*
 **/ib_buffer_pool
+
+# RocketMQ runtime data (do not commit)
+deploy/docker/rocketmq/**/store/
