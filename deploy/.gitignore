@@ -1,0 +1,41 @@
+# ===== OS / Editor =====
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# ===== Java =====
+target/
+out/
+*.class
+*.log
+
+# ===== Node (if any) =====
+node_modules/
+
+# ===== Env / secrets =====
+.env
+*.env
+
+# ===== Docker runtime =====
+**/logs/
+**/*.log
+
+# ===== MySQL / DB data (VERY IMPORTANT) =====
+**/mysql-data/
+**/data/
+**/datadir/
+**/deploy/docker/mysql/data/
+**/deploy/docker/mysql/log/
+**/deploy/docker/mysql/*
+!**/deploy/docker/mysql/Dockerfile
+!**/deploy/docker/mysql/*.yml
+!**/deploy/docker/mysql/*.yaml
+!**/deploy/docker/mysql/*.cnf
+**/*.dblwr
+**/auto.cnf
+**/binlog.*
+**/ib_logfile*
+**/ibdata*
+**/ib_buffer_pool
