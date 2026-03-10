@@ -1,0 +1,32 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: inv-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:localhost:8848}
+    gateway:
+      default-filters:
+        - AddRequestHeader=X-From-Gateway, inv-gateway
+      routes:
+        - id: inventory
+          uri: lb://inv-inventory-service
+          predicates:
+            - Path=/api/inventory/**
+          filters:
+            - StripPrefix=2
+        - id: warning
+          uri: lb://inv-warning-service
+          predicates:
+            - Path=/api/warning/**
+          filters:
+            - StripPrefix=2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
