@@ -6,16 +6,17 @@ spring:
     name: inv-warning-service
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3307}/inv_warn?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
-    username: ${MYSQL_USER:root}
-    password: ${MYSQL_PASSWORD:root123}
-  cloud:
+    url: jdbc:mysql://localhost:3307/inv_warn?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
+  cloud: 
     nacos:
       discovery:
         server-addr: ${NACOS_ADDR:localhost:8848}
   mvc:
     pathmatch:
       matching-strategy: ant_path_matcher
+  
 
 mybatis-plus:
   configuration:

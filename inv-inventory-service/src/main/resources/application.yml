@@ -6,9 +6,9 @@ spring:
     name: inv-inventory-service
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3307}/inv_warn?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false
-    username: ${MYSQL_USER:root}
-    password: ${MYSQL_PASSWORD:root123}
+    url: jdbc:mysql://localhost:3307/inv_warn?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
   cloud:
     nacos:
       discovery:
@@ -31,3 +31,7 @@ management:
     web:
       exposure:
         include: health,info
+
+jwt:
+  secret: inventory-warning-system-demo-secret-key-123456
+  expire: 86400000

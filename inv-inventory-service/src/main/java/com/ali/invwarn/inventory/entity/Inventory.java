@@ -2,6 +2,8 @@ package com.ali.invwarn.inventory.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -19,7 +21,8 @@ public class Inventory {
     private BigDecimal avgDailySale;
     private Integer leadTime;
 
-    private Integer safeStock; // generated column
+    @TableField(value = "safe_stock", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    private Integer safeStock; // generated column, read-only
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

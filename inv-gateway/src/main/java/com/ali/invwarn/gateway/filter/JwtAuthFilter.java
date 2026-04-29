@@ -1,6 +1,6 @@
 package com.ali.invwarn.gateway.filter;
 
-import com.ali.invwarn.common.jwt.JwtUtil;
+import com.ali.invwarn.gateway.util.JwtUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -23,6 +23,12 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
             "/actuator/health"
     );
 
+    private final JwtUtils jwtUtils;
+
+    public JwtAuthFilter(JwtUtils jwtUtils) {
+        this.jwtUtils = jwtUtils;
+    }
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
@@ -37,7 +43,7 @@ public class JwtAuthFilter implements GlobalFilter, Ordered {
         }
 
         String token = auth.substring("Bearer ".length());
-        if (!JwtUtil.isValid(token)) {
+        if (!jwtUtils.validateToken(token)) {
             exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
             return exchange.getResponse().setComplete();
         }

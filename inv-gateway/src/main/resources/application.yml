@@ -17,16 +17,21 @@ spring:
           predicates:
             - Path=/api/inventory/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=1
         - id: warning
           uri: lb://inv-warning-service
           predicates:
             - Path=/api/warning/**
           filters:
-            - StripPrefix=2
+            - StripPrefix=1
 
 management:
   endpoints:
     web:
       exposure:
         include: health,info
+
+
+jwt:
+  secret: inventory-warning-system-demo-secret-key-1234567890
+  expire: 86400000

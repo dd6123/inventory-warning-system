@@ -1,24 +1,28 @@
 package com.ali.invwarn.gateway.auth;
 
 import com.ali.invwarn.common.api.ApiResponse;
-import com.ali.invwarn.common.jwt.JwtUtil;
+import com.ali.invwarn.gateway.util.JwtUtils;
 import lombok.Data;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
-    // demo login: accept any username/password and issue a token
+    private final JwtUtils jwtUtils;
+
+    public AuthController(JwtUtils jwtUtils) {
+        this.jwtUtils = jwtUtils;
+    }
+
     @PostMapping("/login")
     public ApiResponse<LoginResp> login(@RequestBody LoginReq req) {
-        String token = JwtUtil.generateToken(
-                req.getUsername(),
-                Map.of("role", "USER"),
-                24L * 60 * 60 * 1000 // 24h
-        );
+        if (req.getUsername() == null || req.getUsername().isBlank()
+                || req.getPassword() == null || req.getPassword().isBlank()) {
+            return ApiResponse.fail(1, "用户名或密码不能为空");
+        }
+
+        String token = jwtUtils.generateToken(req.getUsername());
         return ApiResponse.ok(new LoginResp(token));
     }
 
