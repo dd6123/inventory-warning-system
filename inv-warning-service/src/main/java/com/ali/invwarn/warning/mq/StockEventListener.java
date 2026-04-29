@@ -2,8 +2,10 @@ package com.ali.invwarn.warning.mq;
 
 import com.ali.invwarn.warning.entity.AlertRecord;
 import com.ali.invwarn.warning.entity.Inventory;
+import com.ali.invwarn.warning.entity.TransferSuggestion;
 import com.ali.invwarn.warning.mapper.AlertRecordMapper;
 import com.ali.invwarn.warning.mapper.InventoryMapper;
+import com.ali.invwarn.warning.mapper.TransferSuggestionMapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,7 +14,10 @@ import org.apache.rocketmq.spring.core.RocketMQListener;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -22,6 +27,7 @@ public class StockEventListener implements RocketMQListener<Map<String, Object>>
 
     private final InventoryMapper inventoryMapper;
     private final AlertRecordMapper alertRecordMapper;
+    private final TransferSuggestionMapper transferSuggestionMapper;
 
     @Override
     public void onMessage(Map<String, Object> msg) {
@@ -58,6 +64,69 @@ public class StockEventListener implements RocketMQListener<Map<String, Object>>
 
             alertRecordMapper.insert(ar);
             log.info("created alert: {}", ar);
+
+            createTransferSuggestionIfPossible(inv, safe, cur);
         }
+    }
+
+    private void createTransferSuggestionIfPossible(Inventory target, int safe, int cur) {
+        int shortage = safe - cur;
+        if (shortage <= 0) {
+            return;
+        }
+
+        Optional<Inventory> sourceOpt = findBestSource(target);
+        if (sourceOpt.isEmpty()) {
+            log.info("no transfer source found for {} {}", target.getSkuCode(), target.getNodeId());
+            return;
+        }
+
+        Inventory source = sourceOpt.get();
+        int surplus = source.getCurrentQty() - source.getSafeStock() * 2;
+        int suggestedQty = Math.min(shortage, surplus);
+        if (suggestedQty <= 0 || hasPendingSuggestion(source.getNodeId(), target.getNodeId(), target.getSkuCode())) {
+            return;
+        }
+
+        TransferSuggestion suggestion = new TransferSuggestion();
+        suggestion.setFromNode(source.getNodeId());
+        suggestion.setToNode(target.getNodeId());
+        suggestion.setSkuCode(target.getSkuCode());
+        suggestion.setSuggestedQty(suggestedQty);
+        suggestion.setStatus("PENDING");
+        suggestion.setCreatedAt(LocalDateTime.now());
+        transferSuggestionMapper.insert(suggestion);
+
+        AlertRecord green = new AlertRecord();
+        green.setSkuCode(target.getSkuCode());
+        green.setNodeId(source.getNodeId());
+        green.setAlertLevel("GREEN_SUGGESTION");
+        green.setMessage(String.format("可向 %s 调剂库存 %d 件（%s 冗余量充足）",
+                target.getNodeId(), suggestedQty, source.getNodeId()));
+        green.setCreatedAt(LocalDateTime.now());
+        alertRecordMapper.insert(green);
+
+        log.info("created transfer suggestion: {}", suggestion);
+    }
+
+    private Optional<Inventory> findBestSource(Inventory target) {
+        List<Inventory> candidates = inventoryMapper.selectList(new LambdaQueryWrapper<Inventory>()
+                .eq(Inventory::getSkuCode, target.getSkuCode())
+                .ne(Inventory::getNodeId, target.getNodeId())
+                .in(Inventory::getNodeType, "WAREHOUSE", "SUPPLIER"));
+
+        return candidates.stream()
+                .filter(inv -> inv.getCurrentQty() != null && inv.getSafeStock() != null)
+                .filter(inv -> inv.getCurrentQty() > inv.getSafeStock() * 2)
+                .max(Comparator.comparingInt(inv -> inv.getCurrentQty() - inv.getSafeStock() * 2));
+    }
+
+    private boolean hasPendingSuggestion(String fromNode, String toNode, String skuCode) {
+        Long count = transferSuggestionMapper.selectCount(new LambdaQueryWrapper<TransferSuggestion>()
+                .eq(TransferSuggestion::getFromNode, fromNode)
+                .eq(TransferSuggestion::getToNode, toNode)
+                .eq(TransferSuggestion::getSkuCode, skuCode)
+                .eq(TransferSuggestion::getStatus, "PENDING"));
+        return count != null && count > 0;
     }
 }

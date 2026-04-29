@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智能库存协同预警系统</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --panel: #ffffff;
+      --line: #d8dee6;
+      --text: #1f2933;
+      --muted: #667085;
+      --green: #178a5b;
+      --green-soft: #dff5ea;
+      --yellow: #b7791f;
+      --yellow-soft: #fff1cf;
+      --red: #c2413a;
+      --red-soft: #ffe2df;
+      --blue: #2563a9;
+      --blue-soft: #e2eefc;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-width: 1120px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    button.primary {
+      border-color: var(--blue);
+      background: var(--blue);
+      color: #fff;
+    }
+
+    button.danger {
+      border-color: var(--red);
+      color: var(--red);
+    }
+
+    button:disabled {
+      opacity: .55;
+      cursor: not-allowed;
+    }
+
+    input, select {
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 10px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: 232px 1fr;
+      min-height: 100vh;
+    }
+
+    .side {
+      border-right: 1px solid var(--line);
+      background: #202a36;
+      color: #e9eef5;
+      padding: 18px 16px;
+    }
+
+    .brand {
+      font-size: 18px;
+      font-weight: 700;
+      line-height: 1.35;
+      margin-bottom: 20px;
+    }
+
+    .login {
+      display: grid;
+      gap: 10px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid rgba(255,255,255,.16);
+    }
+
+    .login input {
+      width: 100%;
+      border-color: rgba(255,255,255,.18);
+      background: #18212b;
+      color: #fff;
+    }
+
+    .login button {
+      width: 100%;
+    }
+
+    .nav {
+      display: grid;
+      gap: 6px;
+      margin-top: 18px;
+    }
+
+    .nav a {
+      color: #dce5ef;
+      text-decoration: none;
+      padding: 9px 10px;
+      border-radius: 6px;
+    }
+
+    .nav a.active {
+      background: #344254;
+    }
+
+    .content {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      gap: 14px;
+      padding: 18px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    .status {
+      min-width: 360px;
+      text-align: right;
+      color: var(--muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .metric, .panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    .metric {
+      padding: 14px;
+    }
+
+    .metric .label {
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .metric .value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .metric.red {
+      background: var(--red-soft);
+      border-color: #ffc2bd;
+    }
+
+    .metric.yellow {
+      background: var(--yellow-soft);
+      border-color: #f1d184;
+    }
+
+    .metric.green {
+      background: var(--green-soft);
+      border-color: #a8dec2;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(620px, 1.4fr) minmax(420px, .9fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .panel {
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-head h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      max-height: 430px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #edf0f3;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 62px;
+      height: 24px;
+      border-radius: 999px;
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .tag.RED {
+      background: var(--red-soft);
+      color: var(--red);
+    }
+
+    .tag.YELLOW {
+      background: var(--yellow-soft);
+      color: var(--yellow);
+    }
+
+    .tag.GREEN, .tag.ACCEPTED {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .tag.PENDING, .tag.GREEN_SUGGESTION {
+      background: var(--blue-soft);
+      color: var(--blue);
+    }
+
+    .tag.REJECTED {
+      background: #eceff3;
+      color: #667085;
+    }
+
+    .water {
+      height: 8px;
+      border-radius: 999px;
+      background: #e6eaf0;
+      overflow: hidden;
+    }
+
+    .water span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--green);
+    }
+
+    .water.RED span {
+      background: var(--red);
+    }
+
+    .water.YELLOW span {
+      background: var(--yellow);
+    }
+
+    .stack {
+      display: grid;
+      gap: 14px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 14px;
+    }
+
+    .form-grid .wide {
+      grid-column: 1 / -1;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .compact-list {
+      max-height: 270px;
+      overflow: auto;
+    }
+
+    .item {
+      padding: 11px 14px;
+      border-bottom: 1px solid #edf0f3;
+      display: grid;
+      gap: 6px;
+    }
+
+    .item-main {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .item-sub {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      max-width: 420px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 12px 28px rgba(15,23,42,.16);
+      display: none;
+    }
+
+    .toast.show {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="side">
+      <div class="brand">智能库存协同预警系统</div>
+      <div class="login">
+        <input id="username" value="admin" aria-label="用户名">
+        <input id="password" value="123456" type="password" aria-label="密码">
+        <button class="primary" id="loginBtn">登录</button>
+      </div>
+      <nav class="nav">
+        <a href="#dashboard" class="active">库存看板</a>
+        <a href="#alerts">预警中心</a>
+        <a href="#suggestions">调剂建议</a>
+        <a href="#simulator">事件模拟</a>
+      </nav>
+    </aside>
+
+    <main class="content">
+      <div class="topbar">
+        <h1>库存协同工作台</h1>
+        <div class="status" id="statusText">未连接</div>
+      </div>
+
+      <section class="metrics">
+        <div class="metric">
+          <div class="label">库存节点</div>
+          <div class="value" id="totalCount">0</div>
+        </div>
+        <div class="metric red">
+          <div class="label">红色预警</div>
+          <div class="value" id="redCount">0</div>
+        </div>
+        <div class="metric yellow">
+          <div class="label">黄色预警</div>
+          <div class="value" id="yellowCount">0</div>
+        </div>
+        <div class="metric green">
+          <div class="label">正常库存</div>
+          <div class="value" id="greenCount">0</div>
+        </div>
+      </section>
+
+      <section class="main-grid">
+        <div class="panel" id="dashboard">
+          <div class="panel-head">
+            <h2>库存看板</h2>
+            <div class="filters">
+              <select id="filterStatus">
+                <option value="">全部状态</option>
+                <option value="RED">RED</option>
+                <option value="YELLOW">YELLOW</option>
+                <option value="GREEN">GREEN</option>
+              </select>
+              <select id="filterNodeType">
+                <option value="">全部节点</option>
+                <option value="SUPPLIER">SUPPLIER</option>
+                <option value="WAREHOUSE">WAREHOUSE</option>
+                <option value="STORE">STORE</option>
+              </select>
+              <input id="filterSku" placeholder="SKU">
+              <button id="refreshBtn">刷新</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:90px">SKU</th>
+                  <th style="width:120px">节点类型</th>
+                  <th style="width:130px">节点</th>
+                  <th style="width:90px">当前库存</th>
+                  <th style="width:90px">安全库存</th>
+                  <th style="width:120px">水位</th>
+                  <th style="width:90px">状态</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="stack">
+          <div class="panel" id="simulator">
+            <div class="panel-head">
+              <h2>事件模拟</h2>
+              <div class="actions">
+                <button id="consumeBtn" class="primary">消耗</button>
+                <button id="replenishBtn">补货</button>
+              </div>
+            </div>
+            <div class="form-grid">
+              <input id="simSku" value="SKU001" placeholder="SKU">
+              <select id="simNodeType">
+                <option value="STORE">STORE</option>
+                <option value="WAREHOUSE">WAREHOUSE</option>
+                <option value="SUPPLIER">SUPPLIER</option>
+              </select>
+              <input id="simNodeId" value="STORE_02" placeholder="节点ID">
+              <input id="simQty" value="1" type="number" min="1" placeholder="数量">
+            </div>
+          </div>
+
+          <div class="panel" id="alerts">
+            <div class="panel-head">
+              <h2>预警中心</h2>
+              <button id="alertsBtn">刷新</button>
+            </div>
+            <div class="compact-list" id="alertsList"></div>
+          </div>
+
+          <div class="panel" id="suggestions">
+            <div class="panel-head">
+              <h2>调剂建议</h2>
+              <button id="suggestionsBtn">刷新</button>
+            </div>
+            <div class="compact-list" id="suggestionsList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const API_BASE = location.protocol === 'http:' ? location.origin : 'http://localhost:8088';
+    const state = {
+      token: localStorage.getItem('invwarn_token') || '',
+      inventory: [],
+      alerts: [],
+      suggestions: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(text) {
+      const toast = $('toast');
+      toast.textContent = text;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2800);
+    }
+
+    function setStatus(text) {
+      $('statusText').textContent = text;
+    }
+
+    async function request(path, options = {}) {
+      const headers = Object.assign({}, options.headers || {});
+      if (state.token) headers.Authorization = `Bearer ${state.token}`;
+      if (options.body) headers['Content-Type'] = 'application/json';
+
+      const res = await fetch(`${API_BASE}${path}`, Object.assign({}, options, { headers }));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = await res.json();
+      if (json.code !== 0) throw new Error(json.message || '请求失败');
+      return json.data;
+    }
+
+    async function login() {
+      try {
+        setStatus('登录中...');
+        showToast('正在登录');
+        const data = await request('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: $('username').value.trim(),
+            password: $('password').value
+          })
+        });
+        state.token = data.token;
+        localStorage.setItem('invwarn_token', state.token);
+        setStatus('已连接 gateway:8088');
+        showToast('登录成功');
+        await refreshAll();
+      } catch (err) {
+        setStatus(`登录失败：${err.message}`);
+        showToast(`登录失败：${err.message}`);
+      }
+    }
+
+    function qs(params) {
+      const search = new URLSearchParams();
+      Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && String(value).trim() !== '') {
+          search.set(key, value);
+        }
+      });
+      return search.toString() ? `?${search.toString()}` : '';
+    }
+
+    async function loadInventory() {
+      const data = await request('/api/inventory/list' + qs({
+        skuCode: $('filterSku').value.trim(),
+        nodeType: $('filterNodeType').value,
+        warningStatus: $('filterStatus').value
+      }));
+      state.inventory = data || [];
+      renderInventory();
+    }
+
+    async function loadAlerts() {
+      try {
+        state.alerts = await request('/api/warning/alerts');
+        renderAlerts();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function loadSuggestions() {
+      try {
+        state.suggestions = await request('/api/warning/suggestions');
+        renderSuggestions();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function refreshAll() {
+      try {
+        setStatus('同步数据中...');
+        await Promise.all([loadInventory(), loadAlerts(), loadSuggestions()]);
+        setStatus(`已同步 ${new Date().toLocaleTimeString()}`);
+      } catch (err) {
+        setStatus(err.message);
+        showToast(err.message);
+      }
+    }
+
+    function renderInventory() {
+      const counts = state.inventory.reduce((acc, item) => {
+        acc[item.warningStatus] = (acc[item.warningStatus] || 0) + 1;
+        return acc;
+      }, {});
+      $('totalCount').textContent = state.inventory.length;
+      $('redCount').textContent = counts.RED || 0;
+      $('yellowCount').textContent = counts.YELLOW || 0;
+      $('greenCount').textContent = counts.GREEN || 0;
+
+      $('inventoryBody').innerHTML = state.inventory.map(item => {
+        const safe = Number(item.safeStock || 0);
+        const qty = Number(item.currentQty || 0);
+        const ratio = safe > 0 ? Math.min(Math.round(qty / safe * 100), 160) : 100;
+        return `
+          <tr>
+            <td>${item.skuCode}</td>
+            <td>${item.nodeType}</td>
+            <td title="${item.nodeId}">${item.nodeId}</td>
+            <td>${item.currentQty}</td>
+            <td>${item.safeStock}</td>
+            <td><div class="water ${item.warningStatus}"><span style="width:${Math.min(ratio, 100)}%"></span></div></td>
+            <td><span class="tag ${item.warningStatus}">${item.warningStatus}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAlerts() {
+      $('alertsList').innerHTML = state.alerts.slice(0, 12).map(item => `
+        <div class="item">
+          <div class="item-main">
+            <strong>${item.skuCode} / ${item.nodeId}</strong>
+            <span class="tag ${item.alertLevel}">${item.alertLevel}</span>
+          </div>
+          <div class="item-sub">${item.message || ''}</div>
+          <div class="item-sub">${formatTime(item.createdAt)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderSuggestions() {
+      $('suggestionsList').innerHTML = state.suggestions.slice(0, 12).map(item => `
+        <div class="item">
+          <div class="item-main">
+            <strong>${item.skuCode}: ${item.fromNode} -> ${item.toNode}</strong>
+            <span class="tag ${item.status}">${item.status}</span>
+          </div>
+          <div class="item-sub">建议数量 ${item.suggestedQty}，${formatTime(item.createdAt)}</div>
+          <div class="actions">
+            <button class="primary" data-accept="${item.id}" ${item.status !== 'PENDING' ? 'disabled' : ''}>接受</button>
+            <button class="danger" data-reject="${item.id}" ${item.status !== 'PENDING' ? 'disabled' : ''}>拒绝</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function formatTime(value) {
+      if (!value) return '';
+      return String(value).replace('T', ' ').slice(0, 19);
+    }
+
+    async function adjust(type) {
+      try {
+        await request(`/api/inventory/${type}`, {
+          method: 'POST',
+          body: JSON.stringify({
+            skuCode: $('simSku').value.trim(),
+            nodeType: $('simNodeType').value,
+            nodeId: $('simNodeId').value.trim(),
+            qty: Number($('simQty').value)
+          })
+        });
+        showToast(type === 'consume' ? '库存消耗成功' : '库存补货成功');
+        setTimeout(refreshAll, 900);
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    async function handleSuggestion(id, action) {
+      try {
+        await request(`/api/warning/suggestions/${id}/${action}`, { method: 'POST' });
+        showToast(action === 'accept' ? '已接受调剂建议' : '已拒绝调剂建议');
+        await refreshAll();
+      } catch (err) {
+        showToast(err.message);
+      }
+    }
+
+    $('loginBtn').addEventListener('click', login);
+    $('refreshBtn').addEventListener('click', refreshAll);
+    $('alertsBtn').addEventListener('click', loadAlerts);
+    $('suggestionsBtn').addEventListener('click', loadSuggestions);
+    $('consumeBtn').addEventListener('click', () => adjust('consume'));
+    $('replenishBtn').addEventListener('click', () => adjust('replenish'));
+    ['filterStatus', 'filterNodeType'].forEach(id => $(id).addEventListener('change', refreshAll));
+    $('filterSku').addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') refreshAll();
+    });
+    $('suggestionsList').addEventListener('click', (event) => {
+      const accept = event.target.getAttribute('data-accept');
+      const reject = event.target.getAttribute('data-reject');
+      if (accept) handleSuggestion(accept, 'accept');
+      if (reject) handleSuggestion(reject, 'reject');
+    });
+
+    if (state.token) {
+      setStatus('使用本地 token 同步中...');
+      refreshAll();
+    }
+  </script>
+</body>
+</html>

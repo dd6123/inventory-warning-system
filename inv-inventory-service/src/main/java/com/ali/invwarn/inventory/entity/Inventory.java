@@ -24,6 +24,9 @@ public class Inventory {
     @TableField(value = "safe_stock", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private Integer safeStock; // generated column, read-only
 
+    @TableField(exist = false)
+    private String warningStatus; // RED / YELLOW / GREEN
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

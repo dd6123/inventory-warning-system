@@ -7,6 +7,8 @@ import com.ali.invwarn.inventory.entity.Inventory;
 import com.ali.invwarn.inventory.mapper.InventoryMapper;
 import com.ali.invwarn.inventory.service.InventoryService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -17,6 +19,8 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -42,6 +46,7 @@ public class InventoryServiceImpl implements InventoryService {
         inv.setAvgDailySale(inv.getAvgDailySale().max(BigDecimal.valueOf(0.01)));
 
         inventoryMapper.updateById(inv);
+        fillWarningStatus(inv);
 
         publishEvent("CONSUME", inv, req.getQty());
         return inv;
@@ -53,23 +58,60 @@ public class InventoryServiceImpl implements InventoryService {
         Inventory inv = findOne(req);
         inv.setCurrentQty(inv.getCurrentQty() + req.getQty());
         inventoryMapper.updateById(inv);
+        fillWarningStatus(inv);
 
         publishEvent("REPLENISH", inv, req.getQty());
         return inv;
     }
 
     @Override
-    public List<Inventory> list(String skuCode, String nodeType, String nodeId) {
+    public List<Inventory> list(String skuCode, String nodeType, String nodeId, String warningStatus) {
         LambdaQueryWrapper<Inventory> qw = new LambdaQueryWrapper<>();
         if (skuCode != null && !skuCode.isBlank()) qw.eq(Inventory::getSkuCode, skuCode);
         if (nodeType != null && !nodeType.isBlank()) qw.eq(Inventory::getNodeType, nodeType);
         if (nodeId != null && !nodeId.isBlank()) qw.eq(Inventory::getNodeId, nodeId);
-        return inventoryMapper.selectList(qw);
+        List<Inventory> list = inventoryMapper.selectList(qw);
+        list.forEach(this::fillWarningStatus);
+
+        if (warningStatus == null || warningStatus.isBlank()) {
+            return list;
+        }
+
+        String normalizedStatus = warningStatus.trim().toUpperCase(Locale.ROOT);
+        return list.stream()
+                .filter(inv -> normalizedStatus.equals(inv.getWarningStatus()))
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public IPage<Inventory> page(long current, long size, String skuCode, String nodeType, String nodeId, String warningStatus) {
+        long safeCurrent = Math.max(current, 1);
+        long safeSize = Math.min(Math.max(size, 1), 100);
+        LambdaQueryWrapper<Inventory> qw = buildQuery(skuCode, nodeType, nodeId);
+
+        if (warningStatus == null || warningStatus.isBlank()) {
+            IPage<Inventory> page = inventoryMapper.selectPage(new Page<>(safeCurrent, safeSize), qw);
+            page.getRecords().forEach(this::fillWarningStatus);
+            return page;
+        }
+
+        List<Inventory> filtered = inventoryMapper.selectList(qw);
+        filtered.forEach(this::fillWarningStatus);
+        String normalizedStatus = warningStatus.trim().toUpperCase(Locale.ROOT);
+        filtered = filtered.stream()
+                .filter(inv -> normalizedStatus.equals(inv.getWarningStatus()))
+                .collect(Collectors.toList());
+
+        int fromIndex = (int) Math.min((safeCurrent - 1) * safeSize, filtered.size());
+        int toIndex = (int) Math.min(fromIndex + safeSize, filtered.size());
+        Page<Inventory> page = new Page<>(safeCurrent, safeSize, filtered.size());
+        page.setRecords(filtered.subList(fromIndex, toIndex));
+        return page;
     }
 
     private Inventory findOne(AdjustStockReq req) {
-        LambdaQueryWrapper<Inventory> qw = new LambdaQueryWrapper<>();
-        qw.eq(Inventory::getSkuCode, req.getSkuCode())
+        LambdaQueryWrapper<Inventory> qw = new LambdaQueryWrapper<Inventory>()
+          .eq(Inventory::getSkuCode, req.getSkuCode())
           .eq(Inventory::getNodeType, req.getNodeType())
           .eq(Inventory::getNodeId, req.getNodeId());
         Inventory inv = inventoryMapper.selectOne(qw);
@@ -89,5 +131,24 @@ public class InventoryServiceImpl implements InventoryService {
 
         rocketMQTemplate.convertAndSend(TOPIC, msg);
         log.info("published event to {}: {}", TOPIC, msg);
+    }
+
+    private LambdaQueryWrapper<Inventory> buildQuery(String skuCode, String nodeType, String nodeId) {
+        LambdaQueryWrapper<Inventory> qw = new LambdaQueryWrapper<>();
+        if (skuCode != null && !skuCode.isBlank()) qw.eq(Inventory::getSkuCode, skuCode);
+        if (nodeType != null && !nodeType.isBlank()) qw.eq(Inventory::getNodeType, nodeType);
+        if (nodeId != null && !nodeId.isBlank()) qw.eq(Inventory::getNodeId, nodeId);
+        return qw;
+    }
+
+    private void fillWarningStatus(Inventory inv) {
+        Integer cur = inv.getCurrentQty();
+        Integer safe = inv.getSafeStock();
+        if (cur == null || safe == null || safe <= 0 || cur >= safe) {
+            inv.setWarningStatus("GREEN");
+            return;
+        }
+
+        inv.setWarningStatus(cur * 2 < safe ? "RED" : "YELLOW");
     }
 }
